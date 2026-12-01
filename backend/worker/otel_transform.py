@@ -1202,8 +1202,10 @@ def transform_otel_to_clickhouse(
                             )
                             if ignored_usage:
                                 logger.warning(
-                                    "Manual usage fields %s were not used (%s)",
+                                    "Manual usage fields %s on span %s in trace %s were not used (%s)",
                                     ignored_usage["fields"],
+                                    span_id,
+                                    trace_id,
                                     ignored_usage["reason"],
                                 )
 

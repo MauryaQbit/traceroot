@@ -483,6 +483,7 @@ def test_free_text_metadata_is_kept_and_the_reason_is_logged(caplog):
     logged = "\n".join(r.getMessage() for r in caplog.records)
     assert "cache_read_tokens" in logged
     assert "input_convention_unknown" in logged
+    assert "bbbbbbbbbbbbbbbb" in logged  # names the span, so the record can be found
 
 
 def test_explanation_does_not_echo_values():
