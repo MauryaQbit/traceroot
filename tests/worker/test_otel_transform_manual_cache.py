@@ -245,7 +245,8 @@ def test_conflicting_json_totals_block_the_cache(attrs, usage, expected_cost):
     record = _one(attrs, usage)
     assert record["usage_details"]["cache_read_tokens"] == 0
     assert record["cost"] == pytest.approx(expected_cost)
-    assert _ignored(record) == {"fields": ["cache_read_tokens"], "reason": "usage_totals_conflict"}
+    assert _ignored(record)["reason"] == "usage_totals_conflict"
+    assert "cache_read_tokens" in _ignored(record)["fields"]
 
 
 @pytest.mark.parametrize(
@@ -265,11 +266,16 @@ def test_one_hour_portion_larger_than_writes_rejects_the_group(usage):
 # ── cache attributes stay authoritative ───────────────────────────────────────
 
 
-def test_attribute_zero_cache_beats_json_cache():
-    attrs = {**GROSS, "llm.token_count.prompt_details.cache_read": 0}
+@pytest.mark.parametrize("attrs", [GROSS, ATTRS], ids=["declared", "undeclared"])
+def test_attribute_zero_cache_beats_json_cache(attrs):
+    attrs = {**attrs, "llm.token_count.prompt_details.cache_read": 0}
     record = _one(attrs, {"cache_read_tokens": 900})
     assert _stored(record) == UNCHANGED
-    assert _ignored(record) is None  # the JSON field has an attribute counterpart
+    # A cache that shows as 0 next to a JSON count must say why the JSON was not used.
+    assert _ignored(record) == {
+        "fields": ["cache_read_tokens"],
+        "reason": "instrumentation_cache_present",
+    }
 
 
 def test_duplicate_cache_is_not_counted_twice():
@@ -277,6 +283,7 @@ def test_duplicate_cache_is_not_counted_twice():
     record = _one(attrs, {"cache_read_tokens": 900})
     assert _stored(record)["read"] == 900
     assert _stored(record)["cost"] == 0.00132
+    assert _ignored(record) is None  # same count in both places: nothing was lost
 
 
 def test_partial_cache_attributes_are_not_filled_from_json():
@@ -395,11 +402,11 @@ def test_declaration_is_not_metadata():
 # ── existing gates hold ────────────────────────────────────────────────────────
 
 
-def test_aggregate_wrapper_takes_no_json_cache():
-    attrs = {**GROSS, "gen_ai.operation.name": "invoke_agent"}
-    record = _one(attrs, {"cache_read_tokens": 900})
+@pytest.mark.parametrize("attrs", [GROSS, ATTRS], ids=["declared", "undeclared"])
+def test_aggregate_wrapper_takes_no_json_cache(attrs):
+    record = _one({**attrs, "gen_ai.operation.name": "invoke_agent"}, {"cache_read_tokens": 900})
     assert "usage_details" not in record
-    assert _ignored(record) is None
+    assert _ignored(record) is None  # a wrapper's usage is not read, so nothing is "ignored"
 
 
 def test_no_model_means_no_usage():

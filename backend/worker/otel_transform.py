@@ -553,8 +553,9 @@ def ignored_manual_usage(
     """Describe the manual usage fields a span reported that were not used.
 
     A field is listed when it is positive, was not used, and the instrumentor
-    reported no counterpart. A field the instrumentor also reported is covered,
-    not ignored, so duplicate representations stay quiet. No values are kept.
+    did not report the same count. A field the instrumentor reported with the
+    same count is covered, not ignored, so duplicate representations stay quiet.
+    No values are kept.
 
     Args:
         manual_usage (dict[str, int]): The parsed manual usage dict.
@@ -568,7 +569,9 @@ def ignored_manual_usage(
             when nothing was ignored.
     """
     fields = sorted(
-        k for k, v in manual_usage.items() if v > 0 and k not in used and counts[k] is None
+        k
+        for k, v in manual_usage.items()
+        if v > 0 and k not in used and (counts[k] is None or int_or_zero(counts[k]) != v)
     )
     if not fields:
         return None
