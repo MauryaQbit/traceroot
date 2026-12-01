@@ -1896,7 +1896,8 @@ class TestManualUsageAttribute:
     — the documented token source for self-instrumented spans (custom clients,
     gateways, proxies), where no instrumentor maps the provider response. These
     tests pin that the dict feeds the same bucket/pricing pipeline as instrumentor
-    attributes, loses to them whole-dict, and degrades safely when malformed."""
+    attributes, loses input and output to them, and degrades safely when malformed.
+    When its cache counts can fill in: test_otel_transform_manual_cache.py."""
 
     @staticmethod
     def _manual_span(usage, *extra):
@@ -2120,7 +2121,7 @@ class TestManualUsageAttribute:
 
         # A span carrying both instrumentor totals and a conflicting manual dict
         # must be priced from the instrumentor values only — including the cache
-        # fields, which must NOT be merged in from the manual dict.
+        # fields: totals that disagree mean the dict describes another call.
         payload = make_otel_payload(
             [
                 self._manual_span(
@@ -2249,7 +2250,7 @@ class TestManualUsageAttribute:
             transform_otel_to_clickhouse(payload, "proj-1")
         logged = "\n".join(r.getMessage() for r in caplog.records)
         assert "cache_read_tokens" in logged
-        assert "no input_tokens or output_tokens" in logged
+        assert "no_input_count" in logged
 
     def test_model_parameters_and_prompt_flow_to_metadata(self):
         import json
